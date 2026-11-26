@@ -13,7 +13,7 @@ struct Barang {
     string kontak;
 };
 
-// يقرأ كل الأشياء المحفوظة من الملف عند بداية البرنامج
+// Membaca semua data yang tersimpan dari file saat program dimulai.
 void muatData(vector<Barang>& daftar) {
     ifstream file("data_barang.txt");
     Barang b;
@@ -25,7 +25,7 @@ void muatData(vector<Barang>& daftar) {
     file.close();
 }
 
-// يضيف شيئاً واحداً في آخر الملف
+// Menambahkan satu data di akhir file.
 void simpanBarang(const Barang& b) {
     ofstream file("data_barang.txt", ios::app);
     file << b.nama << endl
