@@ -92,7 +92,6 @@ int main() {
                 }
                 break;
             case 0:
-                cout << "\nTerima kasih. Program selesai." << endl;
                 break;
             default:
                 cout << "\nPilihan tidak valid." << endl;
