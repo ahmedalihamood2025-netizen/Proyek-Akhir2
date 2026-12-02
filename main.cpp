@@ -13,7 +13,7 @@ struct Barang {
     string kontak;
 };
 
-// Membaca semua data yang tersimpan dari file saat program dimulai.
+// Membaca semua barang dari file saat program dimulai
 void muatData(vector<Barang>& daftar) {
     ifstream file("data_barang.txt");
     Barang b;
@@ -25,7 +25,7 @@ void muatData(vector<Barang>& daftar) {
     file.close();
 }
 
-// Menambahkan satu data di akhir file.
+// Menambahkan satu barang di akhir file
 void simpanBarang(const Barang& b) {
     ofstream file("data_barang.txt", ios::app);
     file << b.nama << endl
@@ -34,6 +34,18 @@ void simpanBarang(const Barang& b) {
          << b.warna << endl
          << b.kontak << endl;
     file.close();
+}
+
+// REKURSI: mencari barang berdasarkan nama
+// Mengembalikan posisi barang di daftar, atau -1 jika tidak ditemukan
+int cariRekursif(vector<Barang>& daftar, string nama, int index) {
+    if (index == (int)daftar.size()) {   // kasus dasar: sudah sampai akhir, tidak ketemu
+        return -1;
+    }
+    if (daftar[index].nama == nama) {    // kasus dasar: barang ditemukan
+        return index;
+    }
+    return cariRekursif(daftar, nama, index + 1);   // panggil diri sendiri untuk barang berikutnya
 }
 
 int main() {
@@ -46,6 +58,7 @@ int main() {
         cout << "\n===== SISTEM INFORMASI BARANG HILANG DAN TEMUAN =====" << endl;
         cout << "1. [Penemu]  Laporkan barang temuan" << endl;
         cout << "2. [Pemilik] Lihat daftar barang hilang" << endl;
+        cout << "3. [Pemilik] Cari barang" << endl;
         cout << "0. Keluar" << endl;
         cout << "Pilih menu: ";
         cin >> pilihan;
@@ -80,7 +93,7 @@ int main() {
                          << "Deskripsi" << endl;
                     cout << string(80, '-') << endl;
 
-                    for (int i = 0; i < daftarBarang.size(); i++) {
+                    for (int i = 0; i < (int)daftarBarang.size(); i++) {
                         cout << setw(4)  << i + 1                  << "| "
                              << setw(12) << daftarBarang[i].nama   << "| "
                              << setw(15) << daftarBarang[i].lokasi << "| "
@@ -91,6 +104,30 @@ int main() {
                     cout << "\nTotal barang: " << daftarBarang.size() << endl;
                 }
                 break;
+            case 3: {
+                string nama;
+                cout << "\n--- Cari Barang ---" << endl;
+                cout << "Nama barang yang dicari: ";
+                getline(cin, nama);
+
+                // REKURSI: cari posisi barang, mulai dari index 0
+                int hasil = cariRekursif(daftarBarang, nama, 0);
+
+                if (hasil == -1) {
+                    cout << "\nBarang \"" << nama << "\" tidak ditemukan." << endl;
+                } else {
+                    // POINTER: p menyimpan alamat barang yang kita temukan
+                    Barang* p = &daftarBarang[hasil];
+
+                    cout << "\nBarang ditemukan!" << endl;
+                    cout << "Nama barang      : " << p->nama << endl;
+                    cout << "Lokasi ditemukan : " << p->lokasi << endl;
+                    cout << "Deskripsi        : " << p->deskripsi << endl;
+                    cout << "Warna            : " << p->warna << endl;
+                    cout << "Nomor kontak     : " << p->kontak << endl;
+                }
+                break;
+            }
             case 0:
                 break;
             default:
