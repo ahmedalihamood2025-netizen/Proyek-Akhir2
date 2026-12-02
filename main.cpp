@@ -7,14 +7,20 @@ using namespace std;
 
 const int MAKS = 100;   // ukuran maksimal array
 
+// Satu barang = satu baris di tabel, walaupun dilaporkan oleh pemilik DAN penemu.
+// Status: "Dicari"     -> pemilik sudah lapor, belum ada yang menemukan
+//         "Ditemukan"  -> penemu sudah lapor, pemilik belum muncul
+//         "Cocok"      -> pemilik dan penemu sudah sama-sama terdata
+//         "Diserahkan" -> barang sudah diserahkan ke pemilik
 struct Barang {
-    string jenis;       // "Hilang" (dilaporkan pemilik) atau "Temuan" (dilaporkan penemu)
     string nama;
-    string lokasi;
-    string deskripsi;
     string warna;
-    string kontak;
-    string status;      // "Menunggu" atau "Diserahkan" (sudah diserahkan ke pemilik)
+    string deskripsi;
+    string lokasiHilang;     // tempat barang hilang (dari pemilik), "-" jika belum ada
+    string lokasiTemu;       // tempat barang ditemukan (dari penemu), "-" jika belum ada
+    string kontakPemilik;    // "-" jika belum ada
+    string kontakPenemu;     // "-" jika belum ada
+    string status;
 };
 
 // Mengubah teks menjadi huruf kecil, agar "Dompet" dan "dompet" dianggap sama
@@ -30,86 +36,108 @@ void muatData(Barang daftar[], int& jumlah) {
     ifstream file("data_barang.txt");
     Barang b;
     while (jumlah < MAKS &&
-           getline(file, b.jenis) && getline(file, b.nama) &&
-           getline(file, b.lokasi) && getline(file, b.deskripsi) &&
-           getline(file, b.warna) && getline(file, b.kontak) &&
-           getline(file, b.status)) {
+           getline(file, b.nama) && getline(file, b.warna) &&
+           getline(file, b.deskripsi) && getline(file, b.lokasiHilang) &&
+           getline(file, b.lokasiTemu) && getline(file, b.kontakPemilik) &&
+           getline(file, b.kontakPenemu) && getline(file, b.status)) {
         daftar[jumlah] = b;
         jumlah++;
     }
     file.close();
 }
 
-// Menulis ulang seluruh isi array ke file (dipakai setelah status barang berubah)
+// Menulis ulang seluruh isi array ke file
 void simpanSemua(Barang daftar[], int jumlah) {
     ofstream file("data_barang.txt");   // tanpa ios::app, file ditimpa
     for (int i = 0; i < jumlah; i++) {
-        file << daftar[i].jenis << endl
-             << daftar[i].nama << endl
-             << daftar[i].lokasi << endl
-             << daftar[i].deskripsi << endl
+        file << daftar[i].nama << endl
              << daftar[i].warna << endl
-             << daftar[i].kontak << endl
+             << daftar[i].deskripsi << endl
+             << daftar[i].lokasiHilang << endl
+             << daftar[i].lokasiTemu << endl
+             << daftar[i].kontakPemilik << endl
+             << daftar[i].kontakPenemu << endl
              << daftar[i].status << endl;
     }
     file.close();
 }
 
-// Menambahkan satu barang di akhir file
-void simpanBarang(const Barang& b) {
-    ofstream file("data_barang.txt", ios::app);
-    file << b.jenis << endl
-         << b.nama << endl
-         << b.lokasi << endl
-         << b.deskripsi << endl
-         << b.warna << endl
-         << b.kontak << endl
-         << b.status << endl;
-    file.close();
-}
-
-// REKURSI: mencari barang mulai dari posisi index
-//   nama   : nama barang (huruf besar/kecil tidak berpengaruh)
-//   jenis  : "Hilang" / "Temuan", atau "" jika jenis tidak dibatasi
-//   status : "Menunggu" / "Diserahkan", atau "" jika status tidak dibatasi
+// REKURSI: mencari barang berdasarkan nama (dan status) mulai dari posisi index
+//   status : "Dicari" / "Ditemukan" / "Cocok" / "Diserahkan", atau "" jika status tidak dibatasi
 // Mengembalikan posisi barang di array, atau -1 jika tidak ditemukan
-int cariRekursif(Barang daftar[], int jumlah, string nama, string jenis, string status, int index) {
-    if (index == jumlah) {               // kasus dasar: sudah sampai akhir, tidak ketemu
+int cariRekursif(Barang daftar[], int jumlah, string nama, string status, int index) {
+    if (index == jumlah) {                                   // kasus dasar: sudah sampai akhir, tidak ketemu
         return -1;
     }
     bool cocokNama   = kecil(daftar[index].nama) == kecil(nama);
-    bool cocokJenis  = (jenis == ""  || daftar[index].jenis == jenis);
     bool cocokStatus = (status == "" || daftar[index].status == status);
-    if (cocokNama && cocokJenis && cocokStatus) {   // kasus dasar: barang ditemukan
+    if (cocokNama && cocokStatus) {                          // kasus dasar: barang ditemukan
         return index;
     }
-    return cariRekursif(daftar, jumlah, nama, jenis, status, index + 1);   // panggil diri sendiri
+    return cariRekursif(daftar, jumlah, nama, status, index + 1);   // panggil diri sendiri
+}
+
+// Menampilkan barang yang mungkin cocok, lalu menanyakan apakah benar.
+// Mengembalikan posisi barang yang dipilih, atau -1 jika tidak ada yang dipilih.
+int pilihPasangan(Barang daftar[], int jumlah, string nama, string statusDicari) {
+    int mulai = 0;
+    int hasil = cariRekursif(daftar, jumlah, nama, statusDicari, mulai);
+
+    while (hasil != -1) {
+        Barang* p = &daftar[hasil];   // POINTER ke barang yang mungkin cocok
+
+        cout << "\n*** ADA BARANG YANG MUNGKIN COCOK ***" << endl;
+        cout << "Nama barang : " << p->nama << endl;
+        cout << "Warna       : " << p->warna << endl;
+        cout << "Deskripsi   : " << p->deskripsi << endl;
+
+        char jawab;
+        if (statusDicari == "Ditemukan") {
+            cout << "Lokasi ditemukan : " << p->lokasiTemu << endl;
+            cout << "Kontak penemu    : " << p->kontakPenemu << endl;
+            cout << "Apakah ini barang Anda? (y/n): ";
+        } else {
+            cout << "Lokasi hilang    : " << p->lokasiHilang << endl;
+            cout << "Kontak pemilik   : " << p->kontakPemilik << endl;
+            cout << "Apakah ini barang yang dicari pemilik tersebut? (y/n): ";
+        }
+        cin >> jawab;
+        cin.ignore();
+
+        if (jawab == 'y' || jawab == 'Y') {
+            return hasil;
+        }
+        mulai = hasil + 1;   // lanjut cari kemungkinan berikutnya
+        hasil = cariRekursif(daftar, jumlah, nama, statusDicari, mulai);
+    }
+    return -1;
 }
 
 // Menampilkan tabel semua barang
 void tampilkanTabel(Barang daftar[], int jumlah) {
     cout << left
-         << setw(4)  << "No"     << "| "
-         << setw(8)  << "Jenis"  << "| "
-         << setw(12) << "Nama"   << "| "
-         << setw(15) << "Lokasi" << "| "
-         << setw(8)  << "Warna"  << "| "
-         << setw(14) << "Kontak" << "| "
-         << setw(12) << "Status" << "| "
-         << "Deskripsi" << endl;
-    cout << string(105, '-') << endl;
+         << setw(4)  << "No"        << "| "
+         << setw(12) << "Nama"      << "| "
+         << setw(8)  << "Warna"     << "| "
+         << setw(13) << "Hilang di" << "| "
+         << setw(13) << "Ditemukan"  << "| "
+         << setw(13) << "Kontak P."  << "| "
+         << setw(13) << "Kontak T."  << "| "
+         << "Status" << endl;
+    cout << string(100, '-') << endl;
 
     for (int i = 0; i < jumlah; i++) {
-        cout << setw(4)  << i + 1             << "| "
-             << setw(8)  << daftar[i].jenis   << "| "
-             << setw(12) << daftar[i].nama    << "| "
-             << setw(15) << daftar[i].lokasi  << "| "
-             << setw(8)  << daftar[i].warna   << "| "
-             << setw(14) << daftar[i].kontak  << "| "
-             << setw(12) << daftar[i].status  << "| "
-             << daftar[i].deskripsi << endl;
+        cout << setw(4)  << i + 1                   << "| "
+             << setw(12) << daftar[i].nama          << "| "
+             << setw(8)  << daftar[i].warna         << "| "
+             << setw(13) << daftar[i].lokasiHilang  << "| "
+             << setw(13) << daftar[i].lokasiTemu    << "| "
+             << setw(13) << daftar[i].kontakPemilik << "| "
+             << setw(13) << daftar[i].kontakPenemu  << "| "
+             << daftar[i].status << endl;
     }
-    cout << "\nTotal barang: " << jumlah << endl;
+    cout << "\nKet: Kontak P. = pemilik, Kontak T. = penemu" << endl;
+    cout << "Total barang: " << jumlah << endl;
 }
 
 int main() {
@@ -134,49 +162,76 @@ int main() {
         switch (pilihan) {
             case 1:
             case 2: {
-                if (jumlah >= MAKS) {
-                    cout << "\nPenyimpanan penuh." << endl;
-                    break;
-                }
-                Barang b;
-                b.status = "Menunggu";   // barang baru belum diserahkan
-                if (pilihan == 1) {
-                    b.jenis = "Hilang";
-                    cout << "\n--- Laporkan Barang Hilang ---" << endl;
-                } else {
-                    b.jenis = "Temuan";
-                    cout << "\n--- Laporkan Barang Temuan ---" << endl;
-                }
-                cout << "Nama barang        : "; getline(cin, b.nama);
-                if (pilihan == 1) cout << "Lokasi kehilangan  : ";
-                else              cout << "Lokasi ditemukan   : ";
-                getline(cin, b.lokasi);
-                cout << "Deskripsi          : "; getline(cin, b.deskripsi);
-                cout << "Warna              : "; getline(cin, b.warna);
-                cout << "Nomor kontak       : "; getline(cin, b.kontak);
+                bool pemilik = (pilihan == 1);
+                string nama, lokasi, kontak;
 
-                daftarBarang[jumlah] = b;
-                jumlah++;
-                simpanBarang(b);
-                cout << "\nBarang \"" << b.nama << "\" berhasil dilaporkan." << endl;
+                if (pemilik) cout << "\n--- Laporkan Barang Hilang ---" << endl;
+                else         cout << "\n--- Laporkan Barang Temuan ---" << endl;
 
-                // PENCOCOKAN OTOMATIS: cari barang berjenis kebalikan dengan nama yang sama
-                string lawan = (pilihan == 1) ? "Temuan" : "Hilang";
-                int cocok = cariRekursif(daftarBarang, jumlah, b.nama, lawan, "Menunggu", 0);
+                cout << "Nama barang        : ";
+                getline(cin, nama);
 
-                if (cocok != -1) {
-                    Barang* p = &daftarBarang[cocok];   // POINTER ke barang yang cocok
-                    cout << "\n*** KEMUNGKINAN COCOK! ***" << endl;
-                    if (pilihan == 1) {
-                        cout << "Barang Anda mungkin sudah ditemukan seseorang." << endl;
+                // Pemilik mencari barang yang sudah "Ditemukan", penemu mencari yang masih "Dicari"
+                string statusDicari = pemilik ? "Ditemukan" : "Dicari";
+                int pasangan = pilihPasangan(daftarBarang, jumlah, nama, statusDicari);
+
+                if (pasangan != -1) {
+                    // Sudah ada barang yang cocok: digabung ke baris yang sama (tidak ada baris baru)
+                    Barang* p = &daftarBarang[pasangan];
+
+                    if (pemilik) cout << "Lokasi kehilangan  : ";
+                    else         cout << "Lokasi ditemukan   : ";
+                    getline(cin, lokasi);
+                    cout << "Nomor kontak Anda  : ";
+                    getline(cin, kontak);
+
+                    if (pemilik) {
+                        p->lokasiHilang  = lokasi;
+                        p->kontakPemilik = kontak;
                     } else {
-                        cout << "Barang ini mungkin milik seseorang yang kehilangan." << endl;
+                        p->lokasiTemu    = lokasi;
+                        p->kontakPenemu  = kontak;
                     }
-                    cout << "Nama barang : " << p->nama << " (" << p->jenis << ")" << endl;
-                    cout << "Lokasi      : " << p->lokasi << endl;
-                    cout << "Warna       : " << p->warna << endl;
-                    cout << "Deskripsi   : " << p->deskripsi << endl;
-                    cout << "Hubungi     : " << p->kontak << endl;
+                    p->status = "Cocok";
+                    simpanSemua(daftarBarang, jumlah);
+
+                    cout << "\nData digabung dengan barang nomor " << pasangan + 1 << ". Status: Cocok." << endl;
+                    if (pemilik) cout << "Silakan hubungi penemu: " << p->kontakPenemu << endl;
+                    else         cout << "Silakan hubungi pemilik: " << p->kontakPemilik << endl;
+                } else {
+                    // Tidak ada yang cocok: buat baris baru
+                    if (jumlah >= MAKS) {
+                        cout << "\nPenyimpanan penuh." << endl;
+                        break;
+                    }
+                    Barang b;
+                    b.nama          = nama;
+                    b.lokasiHilang  = "-";
+                    b.lokasiTemu    = "-";
+                    b.kontakPemilik = "-";
+                    b.kontakPenemu  = "-";
+
+                    if (pemilik) cout << "Lokasi kehilangan  : ";
+                    else         cout << "Lokasi ditemukan   : ";
+                    getline(cin, lokasi);
+                    cout << "Warna              : "; getline(cin, b.warna);
+                    cout << "Deskripsi          : "; getline(cin, b.deskripsi);
+                    cout << "Nomor kontak       : "; getline(cin, kontak);
+
+                    if (pemilik) {
+                        b.lokasiHilang  = lokasi;
+                        b.kontakPemilik = kontak;
+                        b.status = "Dicari";
+                    } else {
+                        b.lokasiTemu    = lokasi;
+                        b.kontakPenemu  = kontak;
+                        b.status = "Ditemukan";
+                    }
+
+                    daftarBarang[jumlah] = b;
+                    jumlah++;
+                    simpanSemua(daftarBarang, jumlah);
+                    cout << "\nBarang \"" << b.nama << "\" berhasil dilaporkan (status: " << b.status << ")." << endl;
                 }
                 break;
             }
@@ -198,23 +253,24 @@ int main() {
                 int ditemukan = 0;
 
                 // Panggil rekursi berulang kali, setiap kali mulai setelah hasil sebelumnya
-                int hasil = cariRekursif(daftarBarang, jumlah, nama, "", "", mulai);
+                int hasil = cariRekursif(daftarBarang, jumlah, nama, "", mulai);
                 while (hasil != -1) {
                     // POINTER: p menyimpan alamat barang yang kita temukan
                     Barang* p = &daftarBarang[hasil];
                     ditemukan++;
 
                     cout << "\nHasil " << ditemukan << ":" << endl;
-                    cout << "Jenis            : " << p->jenis << endl;
                     cout << "Nama barang      : " << p->nama << endl;
-                    cout << "Lokasi           : " << p->lokasi << endl;
-                    cout << "Deskripsi        : " << p->deskripsi << endl;
                     cout << "Warna            : " << p->warna << endl;
-                    cout << "Nomor kontak     : " << p->kontak << endl;
+                    cout << "Deskripsi        : " << p->deskripsi << endl;
+                    cout << "Lokasi hilang    : " << p->lokasiHilang << endl;
+                    cout << "Lokasi ditemukan : " << p->lokasiTemu << endl;
+                    cout << "Kontak pemilik   : " << p->kontakPemilik << endl;
+                    cout << "Kontak penemu    : " << p->kontakPenemu << endl;
                     cout << "Status           : " << p->status << endl;
 
                     mulai = hasil + 1;
-                    hasil = cariRekursif(daftarBarang, jumlah, nama, "", "", mulai);
+                    hasil = cariRekursif(daftarBarang, jumlah, nama, "", mulai);
                 }
 
                 if (ditemukan == 0) {
@@ -247,6 +303,10 @@ int main() {
                     cout << "\nBarang ini sudah ditandai diserahkan." << endl;
                     break;
                 }
+                if (p->status == "Dicari") {
+                    cout << "\nBarang ini belum ditemukan siapa pun, belum bisa diserahkan." << endl;
+                    break;
+                }
 
                 char yakin;
                 cout << "Barang \"" << p->nama << "\" sudah diserahkan ke pemilik? (y/n): ";
@@ -255,25 +315,8 @@ int main() {
 
                 if (yakin == 'y' || yakin == 'Y') {
                     p->status = "Diserahkan";
-                    cout << "\nStatus barang diubah menjadi Diserahkan." << endl;
-
-                    // Cari pasangan (barang berjenis kebalikan, nama sama, masih menunggu)
-                    string lawan = (p->jenis == "Hilang") ? "Temuan" : "Hilang";
-                    int pasangan = cariRekursif(daftarBarang, jumlah, p->nama, lawan, "Menunggu", 0);
-
-                    if (pasangan != -1) {
-                        Barang* q = &daftarBarang[pasangan];
-                        char tandai;
-                        cout << "Ada pasangan: \"" << q->nama << "\" (" << q->jenis
-                             << ", nomor " << pasangan + 1 << "). Tandai juga? (y/n): ";
-                        cin >> tandai;
-                        cin.ignore();
-                        if (tandai == 'y' || tandai == 'Y') {
-                            q->status = "Diserahkan";
-                            cout << "Barang pasangan juga ditandai Diserahkan." << endl;
-                        }
-                    }
                     simpanSemua(daftarBarang, jumlah);   // tulis ulang file agar status tersimpan
+                    cout << "\nStatus barang diubah menjadi Diserahkan." << endl;
                 } else {
                     cout << "\nDibatalkan." << endl;
                 }
