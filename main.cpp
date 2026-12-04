@@ -5,7 +5,7 @@
 #include <cctype>
 using namespace std;
 
-const int MAKS = 100;   // ukuran maksimal array
+const int MAKS = 500;   // ukuran maksimal array
 
 // Satu barang = satu baris di tabel, walaupun dilaporkan oleh pemilik DAN penemu.
 // Status: "Dicari"     -> pemilik sudah lapor, belum ada yang menemukan
